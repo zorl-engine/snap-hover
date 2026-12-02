@@ -19,7 +19,8 @@ if [ $up != 1 ]; then echo "FAIL the test shell did not start (see shell.log)"; 
 # Helpers that live in the test shell for the whole run.
 ev "
 const C = imports.gi.Clutter, G = imports.gi.GLib;
-const seat = global.stage.context.get_backend().get_default_seat();
+// GNOME 46 has no stage context; the backend is asked for directly there.
+const seat = (global.stage.context ? global.stage.context.get_backend() : C.get_default_backend()).get_default_seat();
 const T = global._t = {};
 T.ptr = seat.create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
 T.kbd = seat.create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE);

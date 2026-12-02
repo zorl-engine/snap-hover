@@ -13,6 +13,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {verticalBox} from './compat.js';
 import {tileRect} from './layouts.js';
 
 const CELL_WIDTH = 240;
@@ -150,7 +151,7 @@ export class WindowOffer {
     }
 
     _buildThumb(window, width, height) {
-        const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL});
+        const box = verticalBox();
         const holder = new St.Widget({layout_manager: new Clutter.BinLayout(), width, height});
         const source = window.get_compositor_private();
         if (source) {

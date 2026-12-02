@@ -13,7 +13,7 @@ Escape or click anywhere else to stop.
 
 ## Requirements
 
-- GNOME Shell 50.
+- GNOME Shell 46 to 50.
 - A maximize button in the title bar. Ubuntu has one by default. On systems that hide it,
   turn it on in GNOME Tweaks (Windows > Titlebar Buttons > Maximize).
 
