@@ -13,7 +13,7 @@ Escape or click anywhere else to stop.
 
 ## Requirements
 
-- GNOME Shell 46 to 50.
+- GNOME Shell 46 to 51.
 - A maximize button in the title bar. Ubuntu has one by default. On systems that hide it,
   turn it on in GNOME Tweaks (Windows > Titlebar Buttons > Maximize).
 
@@ -71,6 +71,8 @@ Layout of the source:
 
 - `src/extension.js`: wiring.
 - `src/lib/hover.js`: detects the pointer resting on the maximize button.
+- `src/lib/pointer.js`: reports pointer moves, at most a few times a second.
+- `src/lib/compat.js`: the differences between GNOME Shell versions.
 - `src/lib/panel.js`: the panel of layouts.
 - `src/lib/offer.js`: the step that offers other windows.
 - `src/lib/layouts.js`: the built-in layouts and the slot geometry.

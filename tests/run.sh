@@ -36,9 +36,11 @@ pass=$(grep -c '^PASS' "$T/out.log"); fail=$(grep -c '^FAIL' "$T/out.log")
 lines=$(cat "$T/log-lines-before-shutdown" 2>/dev/null || wc -l < "$T/shell.log")
 head -n "$lines" "$T/shell.log" > "$T/shell-run.log"
 # The extension reports its own failures with console.error, which the shell logs as
-# "GNOME Shell-CRITICAL: [snap-hover] ...". Those count too: a panel that fails to open
-# is caught inside the extension and would otherwise pass as a quiet log.
-PATTERN='JS ERROR|Gjs-CRITICAL|SyntaxError|TypeError|ReferenceError|CRITICAL.*\[snap-hover\]'
+# "GNOME Shell-CRITICAL: [snap-hover] ...", and the shell reports an extension it could
+# not load as "GNOME Shell-CRITICAL: Extension snap-hover@zorl.cloud: ...". Both count:
+# a panel that fails to open is caught inside the extension and would otherwise pass as
+# a quiet log.
+PATTERN='JS ERROR|Gjs-CRITICAL|SyntaxError|TypeError|ReferenceError|CRITICAL.*(\[snap-hover\]|snap-hover@zorl\.cloud)'
 errors=$(grep -cE "$PATTERN" "$T/shell-run.log" 2>/dev/null)
 echo "---- $pass passed, $fail failed, $errors error line(s) in the shell log"
 [ "$errors" != 0 ] && grep -E "$PATTERN" -A6 "$T/shell-run.log" | head -40

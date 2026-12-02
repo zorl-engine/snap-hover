@@ -13,7 +13,7 @@ import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 
-import {getPointerWatcher} from 'resource:///org/gnome/shell/ui/pointerWatcher.js';
+import {PointerWatch} from './pointer.js';
 
 // Title bar metrics, in pixels from the window edge to a button's centre. Measured values
 // for (close, maximize, minimize) on the right: libadwaita 23/60/97, plain GTK4 19/55/91,
@@ -21,7 +21,7 @@ import {getPointerWatcher} from 'resource:///org/gnome/shell/ui/pointerWatcher.j
 // enough to cover the maximize button in all four.
 const FIRST_BUTTON_CENTRE = 20;
 const BUTTON_PITCH = 33;
-const POLL_MS = 80;
+const MOVE_INTERVAL_MS = 80;
 const BUTTONS = ['minimize', 'maximize', 'close'];
 
 export class HoverWatcher {
@@ -46,7 +46,7 @@ export class HoverWatcher {
         this._overrides = {};
         this._readOverrides();
         this._overridesId = this._settings.connect('changed::app-overrides', () => this._readOverrides());
-        this._watch = getPointerWatcher().addWatch(POLL_MS, (x, y) => {
+        this._watch = new PointerWatch(MOVE_INTERVAL_MS, (x, y) => {
             try {
                 this._moved(x, y);
             } catch (e) {
