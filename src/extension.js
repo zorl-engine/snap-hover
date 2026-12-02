@@ -173,7 +173,15 @@ export default class SnapHoverExtension extends Extension {
                 this._debug(`offering ${candidates.length} window(s) for the remaining slots`);
             } catch (e) {
                 console.error(`[snap-hover] offer: ${e.message}`);
+                // Opening can fail after the offer has taken the keyboard and pointer,
+                // so it is closed and not only forgotten.
+                const offer = this._offer;
                 this._offer = null;
+                try {
+                    offer?.close();
+                } catch (_e) {
+                    // there was nothing left to release
+                }
             }
             return GLib.SOURCE_REMOVE;
         });
