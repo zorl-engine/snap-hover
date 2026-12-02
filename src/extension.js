@@ -48,6 +48,7 @@ export default class SnapHoverExtension extends Extension {
         if (this._offerId) GLib.source_remove(this._offerId);
         this._offerId = 0;
         for (const id of this._placeIds) GLib.source_remove(id);
+        this._placeIds.clear();
         this._placeIds = null;
         this._settings = null;
     }
@@ -127,12 +128,8 @@ export default class SnapHoverExtension extends Extension {
     // ---- placing -------------------------------------------------------------------
 
     _place(window, rect) {
-        const id = placeWindow(window, rect);
-        this._placeIds.add(id);
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
-            this._placeIds?.delete(id);
-            return GLib.SOURCE_REMOVE;
-        });
+        // Every pending follow-up check is tracked so disable() can remove it.
+        this._placeIds.add(placeWindow(window, rect, id => this._placeIds?.delete(id)));
     }
 
     _pick(window, layout, tileIndex) {
@@ -167,6 +164,7 @@ export default class SnapHoverExtension extends Extension {
                     filled: [tileIndex],
                     candidates,
                     gap,
+                    place: (w, rect) => this._place(w, rect),
                     onClosed: () => {
                         this._offer = null;
                     },

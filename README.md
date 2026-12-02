@@ -7,6 +7,10 @@ it. Click a slot and the window moves there. Snap Hover then shows your other op
 in the next empty slot; click one to place it, and repeat until the layout is full. Press
 Escape or click anywhere else to stop.
 
+![The layout panel under the maximize button](docs/panel.png)
+
+![Picking another window for the next slot](docs/windows.png)
+
 ## Requirements
 
 - GNOME Shell 50.

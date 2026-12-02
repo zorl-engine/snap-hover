@@ -26,30 +26,24 @@ T.slot = (layoutId, i) => T.ext()._panel.slotButtons.find(s => s.layout.id === l
 T.shot = path => { const Gio = imports.gi.Gio; const f = Gio.File.new_for_path(path); const st = f.replace(null, false, Gio.FileCreateFlags.NONE, null); new imports.gi.Shell.Screenshot().screenshot(true, st, (o, r) => { try { o.screenshot_finish(r); } catch (e) { global._shotErr = e.message; } st.close(null); }); };
 'ok'" >/dev/null
 PIDS=""
-python3 "$REPO/tests/windows.py" > "$T/app.log" 2>&1 &
-PIDS="$PIDS $!"
-for app in gnome-text-editor nautilus gnome-calculator; do command -v $app >/dev/null && { $app > /dev/null 2>&1 & PIDS="$PIDS $!"; echo "INFO started $app"; }; done
-sleep 5
+# Apps that show nothing personal (no file manager, no calendar).
+for app in gnome-characters gnome-clocks gnome-calculator gnome-text-editor; do command -v $app >/dev/null && { $app > /dev/null 2>&1 & PIDS="$PIDS $!"; echo "INFO started $app"; sleep 1.2; }; done
+sleep 4
 ev "global._t.mv(300, 300); 1" >/dev/null; sleep 0.3
 for i in $(seq 1 40); do st=$(ev 'JSON.stringify([Main.layoutManager._startingUp, Main.overview.visible, Main.actionMode])'); echo "$st" | grep -q 'false,false,1' && break; ev 'Main.overview.hide(); 1' >/dev/null; sleep 0.5; done; sleep 1
 P="const T = global._t;"
-echo "INFO windows: $(ev "$P JSON.stringify(T.wins().map(w => { const r = w.get_frame_rect(); return [w.title, w.get_wm_class(), r.x, r.y, r.width, r.height]; }))" | sed 's/\\\\"/"/g')"
-# lay the windows out side by side at known places so the title bars can be measured
-ev "$P T.wins().forEach((w, i) => w.move_resize_frame(true, 40 + (i % 3) * 840, 60 + Math.floor(i / 3) * 480, 800, 440)); 1" >/dev/null; sleep 1.5
-echo "INFO placed: $(ev "$P JSON.stringify(T.wins().map(w => { const r = w.get_frame_rect(); return [w.get_wm_class(), r.x, r.y, r.width, r.height]; }))" | sed 's/\\\\"/"/g')"
-ev "$P T.mv(1300, 1000); T.shot('$T/1-titlebars.png'); 1" >/dev/null; sleep 1.5
-# panel open on the top window
-ev "$P const s = T.wins(); const w = s[s.length - 1]; global._w = w; w.activate(global.get_current_time()); 1" >/dev/null; sleep 0.5
-ev "$P const r = global._w.get_frame_rect(); const z = T.ext()._hover.zoneFor(global._w); T.mv(r.x + r.width - z.centre - 3, r.y + 18); 1" >/dev/null; sleep 0.2
-ev "$P const r = global._w.get_frame_rect(); const z = T.ext()._hover.zoneFor(global._w); T.mv(r.x + r.width - z.centre, r.y + 16); 1" >/dev/null; sleep 1.2
+# Arrange: Files on the left, Calculator on the right, Text Editor in front.
+ev "$P const by = c => T.wins().find(w => (w.get_wm_class() || '').includes(c)); const f = by('Characters'), k = by('clocks') || by('Clocks'), c = by('Calculator'), e = by('TextEditor'); if (f) f.move_resize_frame(true, 140, 190, 900, 640); if (k) k.move_resize_frame(true, 300, 330, 820, 600); if (c) c.move_resize_frame(true, 1960, 230, 420, 640); if (e) { e.move_resize_frame(true, 820, 110, 1080, 720); e.activate(global.get_current_time()); global._w = e; } 1" >/dev/null; sleep 1.5
+echo "INFO windows: $(ev "$P JSON.stringify(T.wins().map(w => { const r = w.get_frame_rect(); return [w.get_wm_class(), r.x, r.y, r.width, r.height]; }))" | sed 's/\\\\"/"/g')"
+ev "$P const r = global._w.get_frame_rect(); const z = T.ext()._hover.zoneFor(global._w); T.mv(r.x + r.width - z.centre - 3, r.y + 20); 1" >/dev/null; sleep 0.2
+ev "$P const r = global._w.get_frame_rect(); const z = T.ext()._hover.zoneFor(global._w); T.mv(r.x + r.width - z.centre, r.y + 22); 1" >/dev/null; sleep 1.2
 echo "INFO panel: $(ev "$P JSON.stringify(T.ext()._panel ? T.ext()._panel.rect : null)" | sed 's/\\\\"/"/g')"
-ev "$P const [x, y] = T.centre(T.slot('centre-wide', 1)); T.mv(x, y); 1" >/dev/null; sleep 0.6
-ev "$P T.shot('$T/2-panel.png'); 1" >/dev/null; sleep 1.5
-# pick the middle slot, then shoot the offer
-ev "$P T.press(); 1" >/dev/null; sleep 0.1; ev "$P T.release(); 1" >/dev/null; sleep 1.5
+ev "$P const [x, y] = T.centre(T.slot('thirds', 1)); T.mv(x, y); 1" >/dev/null; sleep 0.6
+ev "$P T.shot('$T/panel-full.png'); 1" >/dev/null; sleep 1.5
+ev "$P T.press(); 1" >/dev/null; sleep 0.1; ev "$P T.release(); 1" >/dev/null; sleep 1.6
 echo "INFO offer: $(ev "$P const o = T.ext()._offer; JSON.stringify(o ? {target: o.targetIndex, thumbs: o.thumbs.length} : null)" | sed 's/\\\\"/"/g')"
 ev "$P const o = T.ext()._offer; if (o && o.thumbs.length) { const [x, y] = T.centre(o.thumbs[0].button); T.mv(x, y); } 1" >/dev/null; sleep 0.6
-ev "$P T.shot('$T/3-offer.png'); 1" >/dev/null; sleep 1.5
+ev "$P T.shot('$T/windows-full.png'); 1" >/dev/null; sleep 1.5
 echo "INFO shot error: $(ev 'String(global._shotErr)')"
 ev "$P T.ext()._offer?.close(); 1" >/dev/null; sleep 0.5
 # Stop only the processes started above, never by name.

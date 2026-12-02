@@ -14,7 +14,6 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {tileRect} from './layouts.js';
-import {placeWindow} from './tiler.js';
 
 const CELL_WIDTH = 240;
 const CELL_HEIGHT = 150;
@@ -35,15 +34,17 @@ export class WindowOffer {
      * @param {number[]} params.filled - indexes of slots already filled
      * @param {Meta.Window[]} params.candidates - windows that can be offered
      * @param {number} params.gap - gap in pixels
+     * @param {Function} params.place - called with (window, rect) to place a window
      * @param {Function} params.onClosed - called once when the offer ends
      */
-    constructor({monitor, workArea, layout, filled, candidates, gap, onClosed}) {
+    constructor({monitor, workArea, layout, filled, candidates, gap, place, onClosed}) {
         this._monitor = monitor;
         this._workArea = workArea;
         this._layout = layout;
         this._filled = new Set(filled);
         this._candidates = candidates.slice(0, MAX_CANDIDATES);
         this._gap = gap;
+        this._place = place;
         this._onClosed = onClosed;
         this._watched = [];
         this._lastPlaced = null;
@@ -187,7 +188,7 @@ export class WindowOffer {
 
     _pick(window) {
         const rect = tileRect(this._layout.tiles[this.targetIndex], this._workArea, this._gap);
-        placeWindow(window, rect);
+        this._place(window, rect);
         this._lastPlaced = window;
         this._filled.add(this.targetIndex);
         this._candidates = this._candidates.filter(w => w !== window);

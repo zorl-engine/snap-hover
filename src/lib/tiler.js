@@ -27,14 +27,16 @@ function moveTo(window, rect) {
  *
  * @param {Meta.Window} window
  * @param {{x: number, y: number, width: number, height: number}} rect
- * @returns {number} id of the pending check, to pass to cancelPlacement()
+ * @param {Function} onSettled - called with the source id when the follow-up check has run
+ * @returns {number} id of the pending main loop source; the caller must remove it if it is
+ *     still pending when the extension is disabled
  */
-export function placeWindow(window, rect) {
+export function placeWindow(window, rect, onSettled) {
     if (window.minimized) window.unminimize();
     if (window.is_fullscreen()) window.unmake_fullscreen();
     if (isMaximized(window)) unmaximize(window);
     moveTo(window, rect);
-    return GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+    const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
         try {
             const now = window.get_frame_rect();
             if (now.x !== rect.x || now.y !== rect.y ||
@@ -43,6 +45,8 @@ export function placeWindow(window, rect) {
         } catch (_e) {
             // the window closed in the meantime
         }
+        onSettled(id);
         return GLib.SOURCE_REMOVE;
     });
+    return id;
 }
