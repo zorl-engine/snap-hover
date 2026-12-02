@@ -13,7 +13,7 @@ import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 
-import {watchPointer} from './pointer.js';
+import {PointerWatch} from './pointer.js';
 
 // Title bar metrics, in pixels from the window edge to a button's centre. Measured values
 // for (close, maximize, minimize) on the right: libadwaita 23/60/97, plain GTK4 19/55/91,
@@ -46,7 +46,7 @@ export class HoverWatcher {
         this._overrides = {};
         this._readOverrides();
         this._overridesId = this._settings.connect('changed::app-overrides', () => this._readOverrides());
-        this._watch = watchPointer(MOVE_INTERVAL_MS, (x, y) => {
+        this._watch = new PointerWatch(MOVE_INTERVAL_MS, (x, y) => {
             try {
                 this._moved(x, y);
             } catch (e) {
