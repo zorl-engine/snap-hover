@@ -11,9 +11,15 @@ function isMaximized(window) {
 }
 
 function unmaximize(window) {
-    // Before GNOME 49 unmaximize() took flags.
-    if (window.get_maximized) window.unmaximize(Meta.MaximizeFlags.BOTH);
-    else window.unmaximize();
+    // GNOME 49 took the directions out of unmaximize() and removed get_maximized(),
+    // so that method being there means an older shell, which still has to be told
+    // to restore both directions. This branch never runs on 49 or later.
+    if (window.get_maximized) {
+        const both = Meta.MaximizeFlags.BOTH;
+        window.unmaximize(both);
+    } else {
+        window.unmaximize();
+    }
 }
 
 function moveTo(window, rect) {

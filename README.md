@@ -27,6 +27,9 @@ Then sign out, sign back in, and enable it:
 
     gnome-extensions enable snap-hover@zorl.cloud
 
+To update, pull the repository, run `tools/install-local.sh` again, and sign out and back
+in. Your settings are kept.
+
 ## Settings
 
 Open the extension's preferences from the Extensions app, or run
@@ -67,11 +70,18 @@ config, data, cache and runtime folders, driven by a simulated pointer and keybo
 does not touch the desktop you are logged in to. `KEEP=1 INNER=shots.sh tests/run.sh`
 saves screenshots of the panel and the window step into the temporary folder it prints.
 
+    tests/x11.sh
+
+does the same for an X11 session, on a virtual X server driven by `xdotool` (it needs
+`xvfb`, `xauth` and `xdotool`). GNOME Shell 46 to 48 still have that session, and the
+extension watches the pointer differently there. On a GNOME Shell without an X11 session
+it says so and stops.
+
 Layout of the source:
 
 - `src/extension.js`: wiring.
 - `src/lib/hover.js`: detects the pointer resting on the maximize button.
-- `src/lib/pointer.js`: reports pointer moves, at most a few times a second.
+- `src/lib/pointer.js`: reports where the pointer is after it moves, at most every 80 ms.
 - `src/lib/compat.js`: the differences between GNOME Shell versions.
 - `src/lib/panel.js`: the panel of layouts.
 - `src/lib/offer.js`: the step that offers other windows.

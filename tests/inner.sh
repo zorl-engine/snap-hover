@@ -38,6 +38,8 @@ T.centre = a => { const [x, y] = a.get_transformed_position(); const [w, h] = a.
 T.slot = (layoutId, i) => T.ext()._panel.slotButtons.find(s => s.layout.id === layoutId && s.tileIndex === i).button;
 T.zonePoint = w => { const r = w.get_frame_rect(); const z = T.ext()._hover.zoneFor(w); return z.side === 'left' ? [r.x + z.centre, r.y + 16] : [r.x + r.width - z.centre, r.y + 16]; };
 T.same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+T.tracker = global.backend.get_cursor_tracker?.() ?? imports.gi.Meta.CursorTracker.get_for_display(global.display);
+T.watching = () => imports.gi.GObject.signal_has_handler_pending(T.tracker, imports.gi.GObject.signal_lookup('position-invalidated', T.tracker.constructor.\$gtype), 0, false);
 import('file://$X/lib/layouts.js').then(m => { T.L = m; });
 'helpers ready'" >/dev/null
 sleep 0.5
@@ -130,7 +132,7 @@ hover Alpha
 check "panel is open before leaving" "$P !!T.ext()._panel"
 away 1.0
 check "panel closes after the pointer leaves" "$P T.ext()._panel === null"
-info  "after leaving" "$P const e = T.ext(); const w = e._hover._watch.watcher; JSON.stringify({pointer: global.get_pointer().slice(0, 2), panel: e._panel ? e._panel.rect : null, hideTimer: e._hideId, watcherIdle: w._idle, watcherSaw: [w.pointerX, w.pointerY], mode: Main.actionMode})"
+info  "after leaving" "$P const e = T.ext(); const w = e._hover._watch; JSON.stringify({pointer: global.get_pointer().slice(0, 2), panel: e._panel ? e._panel.rect : null, hideTimer: e._hideId, moveTimer: w._timeoutId, mode: Main.actionMode})"
 hover Alpha
 check "panel is open before the window changes" "$P !!T.ext()._panel && !T.win('Alpha').maximizedHorizontally"
 ev "$P const w = T.win('Alpha'); w.move_resize_frame(true, 100, 100, 900, 600); 1" >/dev/null; sleep 0.6
@@ -180,10 +182,15 @@ info  "window titles" "$P JSON.stringify(global.get_window_actors().map(a => a.m
 
 # 13. switching off leaves nothing behind
 hover Alpha
+check "the pointer watch is connected while enabled" "$P T.watching()"
 ev "Main.extensionManager.disableExtension('$UUID'); 1" >/dev/null; sleep 0.8
 check "disable removes the panel and everything else" "$P const e = Main.extensionManager.lookup('$UUID'); e.state === 2 && !Main.layoutManager.uiGroup.get_children().some(c => (c.style_class || '').startsWith('snap-hover'))"
+check "disable disconnects the pointer watch" "$P !T.watching()"
+# A handler or timer left behind would run on the next move and log an error.
+away 0.4; ev "$P const r = T.win('Alpha').get_frame_rect(); T.mv(r.x + r.width - 60, r.y + 16); 1" >/dev/null; sleep 0.6; away 0.4
 ev "Main.extensionManager.enableExtension('$UUID'); 1" >/dev/null; sleep 1.0
 check "it switches back on" "$P Main.extensionManager.lookup('$UUID').state === 1"
+check "the pointer watch is connected again" "$P T.watching()"
 
 wc -l < "$T/shell.log" > "$T/log-lines-before-shutdown"
 # Stop only what this script started. The preferences window belongs to the private
