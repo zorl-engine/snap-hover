@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 Zorath LLC
+//
+// Moves a window into a rectangle.
+
+import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
+
+function isMaximized(window) {
+    return window.maximizedHorizontally || window.maximizedVertically;
+}
+
+function unmaximize(window) {
+    // Before GNOME 49 unmaximize() took flags.
+    if (window.get_maximized) window.unmaximize(Meta.MaximizeFlags.BOTH);
+    else window.unmaximize();
+}
+
+function moveTo(window, rect) {
+    window.move_resize_frame(true, rect.x, rect.y, rect.width, rect.height);
+}
+
+/**
+ * Place a window in a rectangle. A maximized or minimized window is restored first.
+ * Applications answer a resize in their own time, so the move is repeated once shortly
+ * after if the window did not end up where it was sent.
+ *
+ * @param {Meta.Window} window
+ * @param {{x: number, y: number, width: number, height: number}} rect
+ * @returns {number} id of the pending check, to pass to cancelPlacement()
+ */
+export function placeWindow(window, rect) {
+    if (window.minimized) window.unminimize();
+    if (window.is_fullscreen()) window.unmake_fullscreen();
+    if (isMaximized(window)) unmaximize(window);
+    moveTo(window, rect);
+    return GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+        try {
+            const now = window.get_frame_rect();
+            if (now.x !== rect.x || now.y !== rect.y ||
+                now.width !== rect.width || now.height !== rect.height)
+                moveTo(window, rect);
+        } catch (_e) {
+            // the window closed in the meantime
+        }
+        return GLib.SOURCE_REMOVE;
+    });
+}

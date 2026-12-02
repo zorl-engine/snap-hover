@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.snap-hover" path="/org/gnome/shell/extensions/snap-hover/">
+    <key name="dwell-time" type="i">
+      <default>350</default>
+      <range min="100" max="2000"/>
+      <summary>Hover time</summary>
+      <description>How long the pointer must rest on the maximize button before the panel opens, in milliseconds.</description>
+    </key>
+    <key name="gap" type="i">
+      <default>6</default>
+      <range min="0" max="64"/>
+      <summary>Gap between windows</summary>
+      <description>Space left between placed windows and around the screen edge, in pixels.</description>
+    </key>
+    <key name="offer-windows" type="b">
+      <default>true</default>
+      <summary>Offer other windows</summary>
+      <description>After a window is placed, offer the other open windows for the remaining slots.</description>
+    </key>
+    <key name="layouts" type="as">
+      <default>[]</default>
+      <summary>Layouts shown in the panel</summary>
+      <description>Identifiers of the layouts to show, in order. An empty list shows every built-in layout.</description>
+    </key>
+    <key name="button-offset" type="i">
+      <default>0</default>
+      <range min="0" max="400"/>
+      <summary>Maximize button position</summary>
+      <description>Distance in pixels from the window edge to the centre of the maximize button. 0 works it out from the title bar button order.</description>
+    </key>
+    <key name="zone-width" type="i">
+      <default>38</default>
+      <range min="16" max="200"/>
+      <summary>Width of the hover zone</summary>
+      <description>Width in pixels of the area treated as the maximize button.</description>
+    </key>
+    <key name="zone-height" type="i">
+      <default>40</default>
+      <range min="16" max="120"/>
+      <summary>Height of the hover zone</summary>
+      <description>Height in pixels of the area treated as the maximize button, measured from the top of the window.</description>
+    </key>
+    <key name="app-overrides" type="s">
+      <default>'{}'</default>
+      <summary>Per-application button positions</summary>
+      <description>JSON object keyed by window class, for example {"firefox": {"offset": 52, "width": 40, "height": 36}}.</description>
+    </key>
+    <key name="debug" type="b">
+      <default>false</default>
+      <summary>Write decisions to the log</summary>
+      <description>Log what the pointer logic decides. Useful when tuning the button position.</description>
+    </key>
+  </schema>
+</schemalist>

@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Copyright (C) 2026 Zorath LLC */
+
+.snap-hover-panel {
+    background-color: rgba(36, 36, 40, 0.97);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    padding: 12px;
+    spacing: 10px;
+}
+
+.snap-hover-row {
+    spacing: 10px;
+}
+
+.snap-hover-layout {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-radius: 7px;
+}
+
+.snap-hover-slot {
+    background-color: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 4px;
+}
+
+.snap-hover-slot:hover {
+    background-color: -st-accent-color;
+    border-color: -st-accent-color;
+}
+
+.snap-hover-offer {
+    background-color: rgba(0, 0, 0, 0.18);
+}
+
+.snap-hover-offer-slot {
+    background-color: rgba(36, 36, 40, 0.55);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-radius: 12px;
+}
+
+.snap-hover-offer-target {
+    background-color: rgba(36, 36, 40, 0.88);
+    border-color: -st-accent-color;
+}
+
+.snap-hover-thumb {
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 6px;
+}
+
+.snap-hover-thumb:hover,
+.snap-hover-thumb:focus {
+    background-color: rgba(255, 255, 255, 0.14);
+    border-color: -st-accent-color;
+}
+
+.snap-hover-thumb-title {
+    color: #ffffff;
+    font-size: 10pt;
+    padding-top: 4px;
+    text-align: center;
+}
