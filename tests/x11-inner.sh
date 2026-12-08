@@ -46,7 +46,7 @@ xdotool mousemove $((zx + 1)) "$zy"; sleep 0.2
 check "the timer runs while the pointer moves" "$P e._hover._watch._timeoutId !== 0"
 
 # 4. a click on a slot places the window, and the other windows are offered
-read -r sx sy <<< "$(pair "$P const b = e._panel.slotButtons.find(s => s.layout.id === 'thirds' && s.tileIndex === 0).button; const [x, y] = b.get_transformed_position(); const [bw, bh] = b.get_transformed_size(); JSON.stringify([Math.round(x + bw / 2), Math.round(y + bh / 2)])")"
+read -r sx sy <<< "$(pair "$P let b = null; const walk = n => { if (n.accessible_name === 'Thirds, slot 1') b = n; n.get_children().forEach(walk); }; walk(e._panel.actor); const [x, y] = b.get_transformed_position(); const [bw, bh] = b.get_transformed_size(); JSON.stringify([Math.round(x + bw / 2), Math.round(y + bh / 2)])")"
 ev "$P global._placed = w; 1" >/dev/null
 xdotool mousemove $((sx - 4)) $((sy - 3)); sleep 0.3; xdotool mousemove "$sx" "$sy"; sleep 0.4; xdotool click 1; sleep 1.5
 check "panel closes after a slot is picked" "$P e._panel === null"

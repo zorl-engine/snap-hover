@@ -22,10 +22,7 @@ import Meta from 'gi://Meta';
 const IDLE_MS = 1000;
 
 export class PointerWatch {
-    /**
-     * @param {number} intervalMs - the shortest time between two calls
-     * @param {Function} callback - called with (x, y) after the pointer has moved
-     */
+    // Calls callback(x, y) after the pointer has moved, at most once per intervalMs.
     constructor(intervalMs, callback) {
         this._intervalMs = intervalMs;
         this._callback = callback;
@@ -35,29 +32,40 @@ export class PointerWatch {
         this._monitor = null;
         this._idleId = 0;
         this._activeId = 0;
+        this._lastX = 0;
+        this._lastY = 0;
         // GNOME 50 dropped the X11 session and, with it, the function that tells
         // the two apart: where it is gone, the session is Wayland.
-        if (Meta.is_wayland_compositor?.() ?? true) this._watchSignal();
-        else this._watchByTimer();
+        if (Meta.is_wayland_compositor?.() ?? true)
+            this._watchSignal();
+        else
+            this._watchByTimer();
     }
 
-    /** Stop watching: takes away the signal handler, the idle watches and the timer. */
-    remove() {
+    destroy() {
         this._stopTimer();
-        if (this._signalId) this._tracker.disconnect(this._signalId);
-        this._signalId = 0;
+        if (this._signalId) {
+            this._tracker.disconnect(this._signalId);
+            this._signalId = 0;
+        }
         this._tracker = null;
-        if (this._idleId) this._monitor.remove_watch(this._idleId);
-        if (this._activeId) this._monitor.remove_watch(this._activeId);
-        this._idleId = 0;
-        this._activeId = 0;
+        if (this._idleId) {
+            this._monitor.remove_watch(this._idleId);
+            this._idleId = 0;
+        }
+        if (this._activeId) {
+            this._monitor.remove_watch(this._activeId);
+            this._activeId = 0;
+        }
         this._monitor = null;
         this._callback = null;
     }
 
     _stopTimer() {
-        if (this._timeoutId) GLib.source_remove(this._timeoutId);
-        this._timeoutId = 0;
+        if (this._timeoutId) {
+            GLib.Source.remove(this._timeoutId);
+            this._timeoutId = 0;
+        }
     }
 
     // Wayland.
@@ -69,7 +77,8 @@ export class PointerWatch {
         // report starts one timer and the rest are dropped until it has run; the
         // position is read when it runs, so the callback gets the newest one.
         this._signalId = this._tracker.connect('position-invalidated', () => {
-            if (this._timeoutId) return;
+            if (this._timeoutId)
+                return;
             this._timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._intervalMs, () => {
                 this._timeoutId = 0;
                 const [x, y] = global.get_pointer();
@@ -82,15 +91,18 @@ export class PointerWatch {
     // X11.
     _watchByTimer() {
         // Where the pointer is now is not a move, so it is not reported.
-        [this._x, this._y] = global.get_pointer();
+        [this._lastX, this._lastY] = global.get_pointer();
         this._monitor = global.backend.get_core_idle_monitor();
         this._idleId = this._monitor.add_idle_watch(IDLE_MS, () => this._becameIdle());
-        if (this._monitor.get_idletime() > IDLE_MS) this._becameIdle();
-        else this._startTimer();
+        if (this._monitor.get_idletime() > IDLE_MS)
+            this._becameIdle();
+        else
+            this._startTimer();
     }
 
     _startTimer() {
-        if (this._timeoutId) return;
+        if (this._timeoutId)
+            return;
         this._timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._intervalMs, () => {
             this._reportIfMoved();
             return GLib.SOURCE_CONTINUE;
@@ -99,15 +111,18 @@ export class PointerWatch {
 
     _reportIfMoved() {
         const [x, y] = global.get_pointer();
-        if (x === this._x && y === this._y) return;
-        this._x = x;
-        this._y = y;
+        if (x === this._lastX && y === this._lastY)
+            return;
+        this._lastX = x;
+        this._lastY = y;
         this._callback(x, y);
     }
 
     _becameIdle() {
         this._stopTimer();
-        if (this._activeId) return;
+        // The idle watch can fire again right after a direct call from _watchByTimer.
+        if (this._activeId)
+            return;
         // This watch runs once, when the user next does something.
         this._activeId = this._monitor.add_user_active_watch(() => {
             this._activeId = 0;

@@ -56,8 +56,7 @@
     padding: 6px;
 }
 
-.snap-hover-thumb:hover,
-.snap-hover-thumb:focus {
+.snap-hover-thumb:hover {
     background-color: rgba(255, 255, 255, 0.14);
     border-color: #3584e4;
     border-color: -st-accent-color;

@@ -22,7 +22,10 @@ T.release = () => T.ptr.notify_button(G.get_monotonic_time(), C.BUTTON_PRIMARY, 
 T.ext = () => Main.extensionManager.lookup('$UUID').stateObj;
 T.wins = () => global.display.sort_windows_by_stacking(global.get_window_actors().map(a => a.metaWindow).filter(w => w.get_window_type() === 0));
 T.centre = a => { const [x, y] = a.get_transformed_position(); const [w, h] = a.get_transformed_size(); return [Math.round(x + w / 2), Math.round(y + h / 2)]; };
-T.slot = (layoutId, i) => T.ext()._panel.slotButtons.find(s => s.layout.id === layoutId && s.tileIndex === i).button;
+T.find = (a, cls) => { const out = []; const walk = n => { if (n.has_style_class_name && n.has_style_class_name(cls)) out.push(n); n.get_children().forEach(walk); }; walk(a); return out; };
+T.slots = () => T.find(T.ext()._panel.actor, 'snap-hover-slot');
+T.thumbs = () => T.find(T.ext()._offer.actor, 'snap-hover-thumb');
+T.slot = name => T.slots().find(b => b.accessible_name === name);
 T.shot = path => { const Gio = imports.gi.Gio; const f = Gio.File.new_for_path(path); const st = f.replace(null, false, Gio.FileCreateFlags.NONE, null); new imports.gi.Shell.Screenshot().screenshot(true, st, (o, r) => { try { o.screenshot_finish(r); } catch (e) { global._shotErr = e.message; } st.close(null); }); };
 'ok'" >/dev/null
 PIDS=""
@@ -38,11 +41,11 @@ echo "INFO windows: $(ev "$P JSON.stringify(T.wins().map(w => { const r = w.get_
 ev "$P const r = global._w.get_frame_rect(); const z = T.ext()._hover.zoneFor(global._w); T.mv(r.x + r.width - z.centre - 3, r.y + 20); 1" >/dev/null; sleep 0.2
 ev "$P const r = global._w.get_frame_rect(); const z = T.ext()._hover.zoneFor(global._w); T.mv(r.x + r.width - z.centre, r.y + 22); 1" >/dev/null; sleep 1.2
 echo "INFO panel: $(ev "$P JSON.stringify(T.ext()._panel ? T.ext()._panel.rect : null)" | sed 's/\\\\"/"/g')"
-ev "$P const [x, y] = T.centre(T.slot('thirds', 1)); T.mv(x, y); 1" >/dev/null; sleep 0.6
+ev "$P const [x, y] = T.centre(T.slot('Thirds, slot 2')); T.mv(x, y); 1" >/dev/null; sleep 0.6
 ev "$P T.shot('$T/panel-full.png'); 1" >/dev/null; sleep 1.5
 ev "$P T.press(); 1" >/dev/null; sleep 0.1; ev "$P T.release(); 1" >/dev/null; sleep 1.6
-echo "INFO offer: $(ev "$P const o = T.ext()._offer; JSON.stringify(o ? {target: o.targetIndex, thumbs: o.thumbs.length} : null)" | sed 's/\\\\"/"/g')"
-ev "$P const o = T.ext()._offer; if (o && o.thumbs.length) { const [x, y] = T.centre(o.thumbs[0].button); T.mv(x, y); } 1" >/dev/null; sleep 0.6
+echo "INFO offer: $(ev "$P const o = T.ext()._offer; JSON.stringify(o ? {target: o._targetIndex, thumbs: T.thumbs().length} : null)" | sed 's/\\\\"/"/g')"
+ev "$P const o = T.ext()._offer; if (o && T.thumbs().length) { const [x, y] = T.centre(T.thumbs()[0]); T.mv(x, y); } 1" >/dev/null; sleep 0.6
 ev "$P T.shot('$T/windows-full.png'); 1" >/dev/null; sleep 1.5
 echo "INFO shot error: $(ev 'String(global._shotErr)')"
 ev "$P T.ext()._offer?.close(); 1" >/dev/null; sleep 0.5

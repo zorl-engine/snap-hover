@@ -7,7 +7,7 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {BUILTIN_LAYOUTS} from './lib/layouts.js';
+import {BUILTIN_LAYOUTS, selectLayouts} from './lib/layouts.js';
 
 function spinRow(settings, key, title, subtitle, lower, upper, step) {
     const row = new Adw.SpinRow({
@@ -45,18 +45,17 @@ export default class SnapHoverPreferences extends ExtensionPreferences {
             title: 'Layouts',
             description: 'Layouts shown in the panel',
         });
-        const shown = () => {
-            const ids = settings.get_strv('layouts');
-            return ids.length > 0 ? ids : BUILTIN_LAYOUTS.map(l => l.id);
-        };
+        const shown = () => selectLayouts(settings.get_strv('layouts')).map(layout => layout.id);
         for (const layout of BUILTIN_LAYOUTS) {
             const row = new Adw.SwitchRow({title: layout.name, active: shown().includes(layout.id)});
             row.connect('notify::active', () => {
                 const ids = new Set(shown());
-                if (row.active) ids.add(layout.id);
-                else ids.delete(layout.id);
-                // Keep the built-in order; an empty list means "all", so never store one.
-                const ordered = BUILTIN_LAYOUTS.map(l => l.id).filter(id => ids.has(id));
+                if (row.active)
+                    ids.add(layout.id);
+                else
+                    ids.delete(layout.id);
+                // An empty list means "all layouts", so the last one cannot be switched off.
+                const ordered = BUILTIN_LAYOUTS.map(builtin => builtin.id).filter(id => ids.has(id));
                 if (ordered.length === 0) {
                     row.active = true;
                     return;

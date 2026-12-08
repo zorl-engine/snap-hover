@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 Zorath LLC
-//
-// Snap Hover: rest the pointer on a window's maximize button, pick a slot from the panel
-// that opens, then pick other open windows for the remaining slots.
 
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
@@ -15,21 +12,21 @@ import {HoverWatcher} from './lib/hover.js';
 import {selectLayouts, tileRect} from './lib/layouts.js';
 import {WindowOffer} from './lib/offer.js';
 import {LayoutPanel} from './lib/panel.js';
-import {placeWindow} from './lib/tiler.js';
+import {Tiler} from './lib/tiler.js';
 
 const HIDE_DELAY_MS = 350;
 const OFFER_DELAY_MS = 160;
+const PANEL_GAP = 2;
 
 export default class SnapHoverExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._panel = null;
-        this._panelWindow = null;
         this._panelSignals = [];
         this._offer = null;
         this._hideId = 0;
         this._offerId = 0;
-        this._placeIds = new Set();
+        this._tiler = new Tiler();
         this._hover = new HoverWatcher({
             settings: this._settings,
             isBlocked: () => this._blocked(),
@@ -40,66 +37,65 @@ export default class SnapHoverExtension extends Extension {
     }
 
     disable() {
-        this._hover?.destroy();
+        this._hover.destroy();
         this._hover = null;
         this._closePanel();
+        if (this._offerId) {
+            GLib.Source.remove(this._offerId);
+            this._offerId = 0;
+        }
         this._offer?.close();
         this._offer = null;
-        if (this._offerId) GLib.source_remove(this._offerId);
-        this._offerId = 0;
-        for (const id of this._placeIds) GLib.source_remove(id);
-        this._placeIds.clear();
-        this._placeIds = null;
+        this._tiler.destroy();
+        this._tiler = null;
         this._settings = null;
     }
 
     _debug(msg) {
-        if (this._settings?.get_boolean('debug')) console.log(`[snap-hover] ${msg}`);
+        if (this._settings.get_boolean('debug'))
+            console.log(`[snap-hover] ${msg}`);
     }
 
     _blocked() {
         return this._panel !== null || this._offer !== null || Main.overview.visible ||
-               Main.actionMode !== Shell.ActionMode.NORMAL;
+            Main.actionMode !== Shell.ActionMode.NORMAL;
     }
 
-    // ---- the panel -----------------------------------------------------------------
-
     _openPanel(window, pointerX) {
-        if (this._panel) return;
-        const monitor = Main.layoutManager.monitors[window.get_monitor()];
+        const frame = window.get_frame_rect();
         const zone = this._hover.zoneFor(window);
-        if (!monitor || !zone) return;
 
-        this._panelWindow = window;
         this._panel = new LayoutPanel({
             layouts: selectLayouts(this._settings.get_strv('layouts')),
-            monitor,
+            monitor: Main.layoutManager.monitors[window.get_monitor()],
             onPick: (layout, tileIndex) => this._pick(window, layout, tileIndex),
         });
-        const frame = window.get_frame_rect();
-        this._panel.open(pointerX, frame.y + zone.height + 2, frame.y);
+        this._panel.open(pointerX, frame.y + zone.height + PANEL_GAP, frame.y);
         this._debug(`panel opened for "${window.title}"`);
 
-        // Close when the window changes under the panel or the desktop moves on.
-        const gone = () => {
-            this._hover?.waitForLeave();
+        const close = () => {
+            this._hover.waitForLeave();
             this._closePanel();
         };
         this._panelSignals = [
-            [window, window.connect('size-changed', gone)],
-            [window, window.connect('position-changed', gone)],
-            [window, window.connect('unmanaged', gone)],
-            [global.display, global.display.connect('grab-op-begin', gone)],
-            [global.workspace_manager, global.workspace_manager.connect('active-workspace-changed', gone)],
-            [Main.overview, Main.overview.connect('showing', gone)],
+            [window, window.connect('size-changed', close)],
+            [window, window.connect('position-changed', close)],
+            [window, window.connect('unmanaged', close)],
+            [global.display, global.display.connect('grab-op-begin', close)],
+            [global.workspace_manager, global.workspace_manager.connect('active-workspace-changed', close)],
+            [Main.overview, Main.overview.connect('showing', close)],
         ];
     }
 
     _pointerMoved(x, y) {
-        if (!this._panel) return;
+        if (!this._panel)
+            return;
+
         if (this._panel.isNear(x, y)) {
-            if (this._hideId) GLib.source_remove(this._hideId);
-            this._hideId = 0;
+            if (this._hideId) {
+                GLib.Source.remove(this._hideId);
+                this._hideId = 0;
+            }
         } else if (!this._hideId) {
             this._hideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HIDE_DELAY_MS, () => {
                 this._hideId = 0;
@@ -110,31 +106,19 @@ export default class SnapHoverExtension extends Extension {
     }
 
     _closePanel() {
-        if (this._hideId) GLib.source_remove(this._hideId);
-        this._hideId = 0;
-        for (const [obj, id] of this._panelSignals ?? []) {
-            try {
-                obj.disconnect(id);
-            } catch (_e) {
-                // the object is already gone
-            }
+        if (this._hideId) {
+            GLib.Source.remove(this._hideId);
+            this._hideId = 0;
         }
+        for (const [object, id] of this._panelSignals)
+            object.disconnect(id);
         this._panelSignals = [];
         this._panel?.destroy();
         this._panel = null;
-        this._panelWindow = null;
-    }
-
-    // ---- placing -------------------------------------------------------------------
-
-    _place(window, rect) {
-        // Every pending follow-up check is tracked so disable() can remove it.
-        this._placeIds.add(placeWindow(window, rect, id => this._placeIds?.delete(id)));
     }
 
     _pick(window, layout, tileIndex) {
-        // Drop the panel's listeners first: placing moves the window, which would
-        // otherwise count as "the window changed under the panel".
+        // The panel goes first: its listeners would take the move below for a change under the panel.
         this._closePanel();
         this._hover.waitForLeave();
 
@@ -142,48 +126,39 @@ export default class SnapHoverExtension extends Extension {
         const monitor = Main.layoutManager.monitors[monitorIndex];
         const workArea = Main.layoutManager.getWorkAreaForMonitor(monitorIndex);
         const gap = this._settings.get_int('gap');
-        this._place(window, tileRect(layout.tiles[tileIndex], workArea, gap));
+        this._tiler.place(window, tileRect(layout.tiles[tileIndex], workArea, gap));
         window.activate(global.get_current_time());
         this._debug(`placed "${window.title}" in ${layout.id} slot ${tileIndex + 1}`);
 
-        if (!this._settings.get_boolean('offer-windows') || layout.tiles.length < 2) return;
-        const candidates = global.display
-            .get_tab_list(Meta.TabList.NORMAL, global.workspace_manager.get_active_workspace())
-            .filter(w => w !== window && w.get_monitor() === monitorIndex && !w.skip_taskbar);
-        if (candidates.length === 0) return;
+        if (!this._settings.get_boolean('offer-windows') || layout.tiles.length < 2)
+            return;
 
-        // A short pause so the placed window is seen moving before the offer covers it.
+        if (this._offerId)
+            GLib.Source.remove(this._offerId);
+        // The pause lets the placed window be seen moving before the offer covers the screen.
         this._offerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, OFFER_DELAY_MS, () => {
             this._offerId = 0;
-            if (this._offer || !this._settings) return GLib.SOURCE_REMOVE;
-            try {
-                this._offer = new WindowOffer({
-                    monitor,
-                    workArea,
-                    layout,
-                    filled: [tileIndex],
-                    candidates,
-                    gap,
-                    place: (w, rect) => this._place(w, rect),
-                    onClosed: () => {
-                        this._offer = null;
-                    },
-                });
-                this._offer.open();
-                this._debug(`offering ${candidates.length} window(s) for the remaining slots`);
-            } catch (e) {
-                console.error(`[snap-hover] offer: ${e.message}`);
-                // Opening can fail after the offer has taken the keyboard and pointer,
-                // so it is closed and not only forgotten.
-                const offer = this._offer;
-                this._offer = null;
-                try {
-                    offer?.close();
-                } catch (_e) {
-                    // there was nothing left to release
-                }
-            }
+            // A window that has just opened is in the list before it has an actor to preview.
+            const candidates = global.display
+                .get_tab_list(Meta.TabList.NORMAL, global.workspace_manager.get_active_workspace())
+                .filter(w => w !== window && w.get_monitor() === monitorIndex && !w.skip_taskbar &&
+                    w.get_compositor_private() !== null);
+            // The overview or a dialog may have opened during the pause.
+            if (candidates.length > 0 && Main.actionMode === Shell.ActionMode.NORMAL)
+                this._openOffer({monitor, workArea, layout, gap, filled: [tileIndex], candidates});
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    _openOffer(params) {
+        this._offer = new WindowOffer({
+            ...params,
+            place: (window, rect) => this._tiler.place(window, rect),
+            onClosed: () => {
+                this._offer = null;
+            },
+        });
+        this._offer.open();
+        this._debug('offering the other windows for the remaining slots');
     }
 }

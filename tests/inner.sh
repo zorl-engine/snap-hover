@@ -35,7 +35,10 @@ T.top = () => { const s = T.wins(); return s[s.length - 1]; };
 T.rect = w => { const r = w.get_frame_rect(); return [r.x, r.y, r.width, r.height]; };
 T.wa = () => Main.layoutManager.getWorkAreaForMonitor(0);
 T.centre = a => { const [x, y] = a.get_transformed_position(); const [w, h] = a.get_transformed_size(); return [Math.round(x + w / 2), Math.round(y + h / 2)]; };
-T.slot = (layoutId, i) => T.ext()._panel.slotButtons.find(s => s.layout.id === layoutId && s.tileIndex === i).button;
+T.find = (a, cls) => { const out = []; const walk = n => { if (n.has_style_class_name && n.has_style_class_name(cls)) out.push(n); n.get_children().forEach(walk); }; walk(a); return out; };
+T.slots = () => T.find(T.ext()._panel.actor, 'snap-hover-slot');
+T.thumbs = () => T.find(T.ext()._offer.actor, 'snap-hover-thumb');
+T.slot = (layoutId, i) => { const name = T.L.BUILTIN_LAYOUTS.find(l => l.id === layoutId).name + ', slot ' + (i + 1); return T.slots().find(b => b.accessible_name === name); };
 T.zonePoint = w => { const r = w.get_frame_rect(); const z = T.ext()._hover.zoneFor(w); return z.side === 'left' ? [r.x + z.centre, r.y + 16] : [r.x + r.width - z.centre, r.y + 16]; };
 T.same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 T.tracker = global.backend.get_cursor_tracker?.() ?? imports.gi.Meta.CursorTracker.get_for_display(global.display);
@@ -60,7 +63,7 @@ info  "button spot and zone" "$P JSON.stringify([T.ext()._hover.buttonSpot(), T.
 # 1. hover opens the panel
 hover Beta
 check "panel opens after the pointer rests on the button" "$P !!T.ext()._panel"
-check "panel shows all 8 built-in layouts (23 slots)" "$P T.ext()._panel.slotButtons.length === 23"
+check "panel shows all 8 built-in layouts (23 slots)" "$P T.slots().length === 23"
 check "panel sits on the screen" "$P const r = T.ext()._panel.rect; r.x >= 0 && r.y >= 0 && r.x + r.width <= 2560 && r.y + r.height <= 1080"
 ev "$P const [x, y] = T.centre(T.slot('thirds', 0)); T.mv(x, y); 1" >/dev/null; sleep 0.7
 check "panel stays open while the pointer is on it" "$P !!T.ext()._panel"
@@ -69,16 +72,16 @@ check "panel stays open while the pointer is on it" "$P !!T.ext()._panel"
 click_at "T.centre(T.slot('thirds', 0))" 1.2
 check "panel closes after a slot is picked" "$P T.ext()._panel === null"
 check "window is exactly in the first third" "$P const e = T.L.tileRect(T.L.BUILTIN_LAYOUTS.find(l => l.id === 'thirds').tiles[0], T.wa(), 6); T.same(T.rect(T.win('Beta')), [e.x, e.y, e.width, e.height])"
-check "offer is open for the next slot with the 2 other windows" "$P const o = T.ext()._offer; !!o && o.targetIndex === 1 && o.thumbs.length === 2"
+check "offer is open for the next slot with the 2 other windows" "$P const o = T.ext()._offer; !!o && o._targetIndex === 1 && T.thumbs().length === 2"
 check "desktop is in modal mode during the offer" "$P Main.actionMode !== 1"
 
 # 3. picking an offered window places it and moves on
-ev "$P global._picked = T.ext()._offer.thumbs[0].window.title; 1" >/dev/null
-click_at "T.centre(T.ext()._offer.thumbs[0].button)" 1.2
+ev "$P global._picked = T.thumbs()[0].accessible_name; 1" >/dev/null
+click_at "T.centre(T.thumbs()[0])" 1.2
 check "picked window is exactly in the second third" "$P const e = T.L.tileRect(T.L.BUILTIN_LAYOUTS.find(l => l.id === 'thirds').tiles[1], T.wa(), 6); T.same(T.rect(T.win(global._picked)), [e.x, e.y, e.width, e.height])"
-check "offer moves to the last slot with 1 window left" "$P const o = T.ext()._offer; !!o && o.targetIndex === 2 && o.thumbs.length === 1"
-ev "$P global._picked2 = T.ext()._offer.thumbs[0].window.title; 1" >/dev/null
-click_at "T.centre(T.ext()._offer.thumbs[0].button)" 1.2
+check "offer moves to the last slot with 1 window left" "$P const o = T.ext()._offer; !!o && o._targetIndex === 2 && T.thumbs().length === 1"
+ev "$P global._picked2 = T.thumbs()[0].accessible_name; 1" >/dev/null
+click_at "T.centre(T.thumbs()[0])" 1.2
 check "last window is exactly in the third third" "$P const e = T.L.tileRect(T.L.BUILTIN_LAYOUTS.find(l => l.id === 'thirds').tiles[2], T.wa(), 6); T.same(T.rect(T.win(global._picked2)), [e.x, e.y, e.width, e.height])"
 check "offer ends when every slot is filled" "$P T.ext()._offer === null"
 check "desktop is back to normal mode" "$P Main.actionMode === 1 && Main.modalCount === 0"
@@ -99,7 +102,7 @@ away
 # 5. a click outside the previews ends the offer
 hover Beta
 click_at "T.centre(T.slot('quarters', 0))" 1.2
-check "offer is open after picking a quarter" "$P !!T.ext()._offer && T.ext()._offer.thumbs.length === 2"
+check "offer is open after picking a quarter" "$P !!T.ext()._offer && T.thumbs().length === 2"
 click_at "[2400, 1000]" 0.8
 check "a click on empty space closes the offer" "$P T.ext()._offer === null && Main.actionMode === 1"
 away
@@ -142,7 +145,7 @@ away
 # 9. settings take effect
 SET gap 0; SET layouts "['halves']"; sleep 0.4
 hover Alpha
-check "layouts setting limits the panel to one layout (2 slots)" "$P T.ext()._panel.slotButtons.length === 2"
+check "layouts setting limits the panel to one layout (2 slots)" "$P T.slots().length === 2"
 click_at "T.centre(T.slot('halves', 0))" 1.2
 check "gap 0 places the window flush in the left half" "$P const wa = T.wa(); T.same(T.rect(T.win('Alpha')), [wa.x, wa.y, wa.width / 2, wa.height])"
 ev "$P T.ext()._offer?.close(); 1" >/dev/null; sleep 0.4
@@ -191,6 +194,21 @@ away 0.4; ev "$P const r = T.win('Alpha').get_frame_rect(); T.mv(r.x + r.width -
 ev "Main.extensionManager.enableExtension('$UUID'); 1" >/dev/null; sleep 1.0
 check "it switches back on" "$P Main.extensionManager.lookup('$UUID').state === 1"
 check "the pointer watch is connected again" "$P T.watching()"
+
+# 14. switching off while the other windows are offered
+hover Alpha
+click_at "T.centre(T.slot('halves', 0))" 1.2
+check "offer is open before switching off" "$P !!T.ext()._offer && Main.modalCount === 1"
+ev "Main.extensionManager.disableExtension('$UUID'); 1" >/dev/null; sleep 0.6
+check "disable ends the offer and gives the desktop back" "$P Main.actionMode === 1 && Main.modalCount === 0 && !Main.layoutManager.uiGroup.get_children().some(c => (c.style_class || '').startsWith('snap-hover'))"
+ev "Main.extensionManager.enableExtension('$UUID'); 1" >/dev/null; sleep 1.0; away
+
+# 15. switching off straight after a pick, while the offer and the follow-up move are still pending
+check "disable removes the pending timers" "$P const e = T.ext(); e._pick(T.win('Alpha'), T.L.BUILTIN_LAYOUTS[0], 1); const pending = e._offerId !== 0 && e._tiler._retryIds.size === 1; Main.extensionManager.disableExtension('$UUID'); pending && e._offerId === 0 && e._tiler === null"
+sleep 0.8
+check "nothing opens after it is switched off" "$P Main.modalCount === 0 && !Main.layoutManager.uiGroup.get_children().some(c => (c.style_class || '').startsWith('snap-hover'))"
+ev "Main.extensionManager.enableExtension('$UUID'); 1" >/dev/null; sleep 1.0
+check "it switches back on after that" "$P Main.extensionManager.lookup('$UUID').state === 1"
 
 wc -l < "$T/shell.log" > "$T/log-lines-before-shutdown"
 # Stop only what this script started. The preferences window belongs to the private
