@@ -13,7 +13,7 @@ up=0; for i in $(seq 1 60); do sleep 0.5; ev '1+1' | grep -q true && { up=1; bre
 [ $up = 1 ] || { echo "FAIL the test shell did not start"; exit 1; }
 ev "
 const C = imports.gi.Clutter, G = imports.gi.GLib;
-const seat = (global.stage.context ? global.stage.context.get_backend() : C.get_default_backend()).get_default_seat();
+const seat = global.stage.context.get_backend().get_default_seat();
 const T = global._t = {};
 T.ptr = seat.create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
 T.mv = (x, y) => T.ptr.notify_absolute_motion(G.get_monotonic_time(), x, y);

@@ -2,21 +2,8 @@
 // Copyright (C) 2026 Zorath LLC
 
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 
 const RETRY_DELAY_MS = 250;
-
-function unmaximize(window) {
-    // GNOME 49 took the directions out of unmaximize() and removed get_maximized(),
-    // so that method being there means an older shell, which still has to be told
-    // to restore both directions. This branch never runs on 49 or later.
-    if (window.get_maximized) {
-        const both = Meta.MaximizeFlags.BOTH;
-        window.unmaximize(both);
-    } else {
-        window.unmaximize();
-    }
-}
 
 function sameRect(a, b) {
     return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -39,7 +26,7 @@ export class Tiler {
         if (window.is_fullscreen())
             window.unmake_fullscreen();
         if (window.maximized_horizontally || window.maximized_vertically)
-            unmaximize(window);
+            window.unmaximize();
         window.move_resize_frame(true, rect.x, rect.y, rect.width, rect.height);
 
         // Applications answer a resize in their own time, so the move is sent once more

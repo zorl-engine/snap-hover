@@ -6,8 +6,6 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {verticalBox} from './compat.js';
-
 const THUMB_HEIGHT = 58;
 const THUMB_MIN_WIDTH = 86;
 const THUMB_MAX_WIDTH = 138;
@@ -22,8 +20,9 @@ const FADE_IN_MS = 120;
 export class LayoutPanel {
     constructor({layouts, monitor, onPick}) {
         this._monitor = monitor;
-        this.actor = verticalBox({
+        this.actor = new St.BoxLayout({
             style_class: 'snap-hover-panel',
+            orientation: Clutter.Orientation.VERTICAL,
             reactive: true,
         });
 

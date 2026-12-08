@@ -19,8 +19,7 @@ if [ $up != 1 ]; then echo "FAIL the test shell did not start (see shell.log)"; 
 # Helpers that live in the test shell for the whole run.
 ev "
 const C = imports.gi.Clutter, G = imports.gi.GLib;
-// GNOME 46 has no stage context; the backend is asked for directly there.
-const seat = (global.stage.context ? global.stage.context.get_backend() : C.get_default_backend()).get_default_seat();
+const seat = global.stage.context.get_backend().get_default_seat();
 const T = global._t = {};
 T.ptr = seat.create_virtual_device(C.InputDeviceType.POINTER_DEVICE);
 T.kbd = seat.create_virtual_device(C.InputDeviceType.KEYBOARD_DEVICE);
@@ -41,7 +40,7 @@ T.thumbs = () => T.find(T.ext()._offer.actor, 'snap-hover-thumb');
 T.slot = (layoutId, i) => { const name = T.L.BUILTIN_LAYOUTS.find(l => l.id === layoutId).name + ', slot ' + (i + 1); return T.slots().find(b => b.accessible_name === name); };
 T.zonePoint = w => { const r = w.get_frame_rect(); const z = T.ext()._hover.zoneFor(w); return z.side === 'left' ? [r.x + z.centre, r.y + 16] : [r.x + r.width - z.centre, r.y + 16]; };
 T.same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-T.tracker = global.backend.get_cursor_tracker?.() ?? imports.gi.Meta.CursorTracker.get_for_display(global.display);
+T.tracker = global.backend.get_cursor_tracker();
 T.watching = () => imports.gi.GObject.signal_has_handler_pending(T.tracker, imports.gi.GObject.signal_lookup('position-invalidated', T.tracker.constructor.\$gtype), 0, false);
 import('file://$X/lib/layouts.js').then(m => { T.L = m; });
 'helpers ready'" >/dev/null
@@ -108,7 +107,7 @@ check "a click on empty space closes the offer" "$P T.ext()._offer === null && M
 away
 
 # 6. a maximized window
-ev "$P const w = T.win('Alpha'); w.activate(global.get_current_time()); w.get_maximized ? w.maximize(imports.gi.Meta.MaximizeFlags.BOTH) : w.maximize(); 1" >/dev/null; sleep 1
+ev "$P const w = T.win('Alpha'); w.activate(global.get_current_time()); w.maximize(); 1" >/dev/null; sleep 1
 hover Alpha
 check "panel opens on a maximized window" "$P !!T.ext()._panel && T.win('Alpha').maximizedHorizontally"
 click_at "T.centre(T.slot('wide-left', 0))" 1.4
@@ -140,6 +139,9 @@ hover Alpha
 check "panel is open before the window changes" "$P !!T.ext()._panel && !T.win('Alpha').maximizedHorizontally"
 ev "$P const w = T.win('Alpha'); w.move_resize_frame(true, 100, 100, 900, 600); 1" >/dev/null; sleep 0.6
 check "panel closes when the window changes under it" "$P T.ext()._panel === null"
+away
+hover Alpha
+check "panel closes when the monitors change" "$P const open = !!T.ext()._panel; Main.layoutManager.emit('monitors-changed'); open && T.ext()._panel === null"
 away
 
 # 9. settings take effect
@@ -185,7 +187,7 @@ info  "window titles" "$P JSON.stringify(global.get_window_actors().map(a => a.m
 
 # 13. switching off leaves nothing behind
 hover Alpha
-check "the pointer watch is connected while enabled" "$P T.watching()"
+check "the panel is open and the pointer watch is connected" "$P !!T.ext()._panel && T.watching()"
 ev "Main.extensionManager.disableExtension('$UUID'); 1" >/dev/null; sleep 0.8
 check "disable removes the panel and everything else" "$P const e = Main.extensionManager.lookup('$UUID'); e.state === 2 && !Main.layoutManager.uiGroup.get_children().some(c => (c.style_class || '').startsWith('snap-hover'))"
 check "disable disconnects the pointer watch" "$P !T.watching()"
@@ -204,8 +206,10 @@ check "disable ends the offer and gives the desktop back" "$P Main.actionMode ==
 ev "Main.extensionManager.enableExtension('$UUID'); 1" >/dev/null; sleep 1.0; away
 
 # 15. switching off straight after a pick, while the offer and the follow-up move are still pending
-check "disable removes the pending timers" "$P const e = T.ext(); e._pick(T.win('Alpha'), T.L.BUILTIN_LAYOUTS[0], 1); const pending = e._offerId !== 0 && e._tiler._retryIds.size === 1; Main.extensionManager.disableExtension('$UUID'); pending && e._offerId === 0 && e._tiler === null"
+# GNOME Shell 51 calls disable() a moment after it is asked to, so the result is read later.
+check "a pick leaves two timers pending" "$P const e = T.e = T.ext(); e._pick(T.win('Alpha'), Main.layoutManager.primaryMonitor, T.L.BUILTIN_LAYOUTS[0], 1); const pending = e._offerId !== 0 && e._tiler._retryIds.size === 1; Main.extensionManager.disableExtension('$UUID'); pending"
 sleep 0.8
+check "disable removes the pending timers" "$P T.e._offerId === 0 && T.e._tiler === null"
 check "nothing opens after it is switched off" "$P Main.modalCount === 0 && !Main.layoutManager.uiGroup.get_children().some(c => (c.style_class || '').startsWith('snap-hover'))"
 ev "Main.extensionManager.enableExtension('$UUID'); 1" >/dev/null; sleep 1.0
 check "it switches back on after that" "$P Main.extensionManager.lookup('$UUID').state === 1"

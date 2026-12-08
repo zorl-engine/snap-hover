@@ -13,7 +13,8 @@ Escape or click anywhere else to stop.
 
 ## Requirements
 
-- GNOME Shell 46 to 51.
+- GNOME Shell 50 or 51 (Ubuntu 26.04 and 26.10). For GNOME Shell 46 to 49, use version 1.1:
+  run `git checkout v1.1` in the checkout before installing.
 - A maximize button in the title bar. Ubuntu has one by default. On systems that hide it,
   turn it on in GNOME Tweaks (Windows > Titlebar Buttons > Maximize).
 
@@ -70,19 +71,11 @@ config, data, cache and runtime folders, driven by a simulated pointer and keybo
 does not touch the desktop you are logged in to. `KEEP=1 INNER=shots.sh tests/run.sh`
 saves screenshots of the panel and the window step into the temporary folder it prints.
 
-    tests/x11.sh
-
-does the same for an X11 session, on a virtual X server driven by `xdotool` (it needs
-`xvfb`, `xauth` and `xdotool`). GNOME Shell 46 to 48 still have that session, and the
-extension watches the pointer differently there. On a GNOME Shell without an X11 session
-it says so and stops.
-
 Layout of the source:
 
 - `src/extension.js`: wiring.
 - `src/lib/hover.js`: detects the pointer resting on the maximize button.
 - `src/lib/pointer.js`: reports where the pointer is after it moves, at most every 80 ms.
-- `src/lib/compat.js`: the differences between GNOME Shell versions.
 - `src/lib/panel.js`: the panel of layouts.
 - `src/lib/offer.js`: the step that offers other windows.
 - `src/lib/layouts.js`: the built-in layouts and the slot geometry.

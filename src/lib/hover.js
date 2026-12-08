@@ -33,7 +33,7 @@ export class HoverWatcher {
         this._wm = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'});
         this._dwellId = 0;
         this._armed = null;
-        this._waitForLeave = false;
+        this._ignoreUntilLeave = false;
         this._readOverrides();
         this._overridesId = this._settings.connect('changed::app-overrides', () => this._readOverrides());
         this._watch = new PointerWatch(MOVE_INTERVAL_MS, (x, y) => this._moved(x, y));
@@ -50,7 +50,7 @@ export class HoverWatcher {
 
     // Ignores the button until the pointer has left it once.
     waitForLeave() {
-        this._waitForLeave = true;
+        this._ignoreUntilLeave = true;
         this._clear();
     }
 
@@ -61,7 +61,7 @@ export class HoverWatcher {
             if (parsed !== null && typeof parsed === 'object')
                 this._overrides = parsed;
         } catch {
-            // the setting is typed by the user and may not be JSON; it then counts as empty
+            // The setting is typed by hand and may not be JSON; it then counts as empty.
         }
     }
 
@@ -143,11 +143,11 @@ export class HoverWatcher {
         this._onMove(x, y);
         const window = this._isBlocked() || this._buttonsDown() ? null : this._windowAt(x, y);
         if (window === null || !this._inZone(window, x, y)) {
-            this._waitForLeave = false;
+            this._ignoreUntilLeave = false;
             this._clear();
             return;
         }
-        if (this._waitForLeave || this._armed === window)
+        if (this._ignoreUntilLeave || this._armed === window)
             return;
 
         this._clear();

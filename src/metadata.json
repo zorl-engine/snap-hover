@@ -2,8 +2,8 @@
   "uuid": "snap-hover@zorl.cloud",
   "name": "Snap Hover",
   "description": "Rest the pointer on a window's maximize button to open a small panel of layouts. Click a slot to place the window there, then pick your other open windows for the remaining slots. Needs a maximize button in the title bar (the default on Ubuntu; on other systems enable it in GNOME Tweaks).",
-  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "shell-version": ["50", "51"],
   "settings-schema": "org.gnome.shell.extensions.snap-hover",
   "url": "https://github.com/zorl-engine/snap-hover",
-  "version-name": "1.1"
+  "version-name": "1.2"
 }

@@ -44,7 +44,7 @@ export default class SnapHoverExtension extends Extension {
             GLib.Source.remove(this._offerId);
             this._offerId = 0;
         }
-        this._offer?.close();
+        this._offer?.destroy();
         this._offer = null;
         this._tiler.destroy();
         this._tiler = null;
@@ -64,11 +64,14 @@ export default class SnapHoverExtension extends Extension {
     _openPanel(window, pointerX) {
         const frame = window.get_frame_rect();
         const zone = this._hover.zoneFor(window);
+        // A window that spans two monitors has its button on one of them: the panel opens
+        // there, and the window is placed there.
+        const monitor = Main.layoutManager.currentMonitor;
 
         this._panel = new LayoutPanel({
             layouts: selectLayouts(this._settings.get_strv('layouts')),
-            monitor: Main.layoutManager.monitors[window.get_monitor()],
-            onPick: (layout, tileIndex) => this._pick(window, layout, tileIndex),
+            monitor,
+            onPick: (layout, tileIndex) => this._pick(window, monitor, layout, tileIndex),
         });
         this._panel.open(pointerX, frame.y + zone.height + PANEL_GAP, frame.y);
         this._debug(`panel opened for "${window.title}"`);
@@ -84,6 +87,7 @@ export default class SnapHoverExtension extends Extension {
             [global.display, global.display.connect('grab-op-begin', close)],
             [global.workspace_manager, global.workspace_manager.connect('active-workspace-changed', close)],
             [Main.overview, Main.overview.connect('showing', close)],
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', close)],
         ];
     }
 
@@ -117,14 +121,12 @@ export default class SnapHoverExtension extends Extension {
         this._panel = null;
     }
 
-    _pick(window, layout, tileIndex) {
+    _pick(window, monitor, layout, tileIndex) {
         // The panel goes first: its listeners would take the move below for a change under the panel.
         this._closePanel();
         this._hover.waitForLeave();
 
-        const monitorIndex = window.get_monitor();
-        const monitor = Main.layoutManager.monitors[monitorIndex];
-        const workArea = Main.layoutManager.getWorkAreaForMonitor(monitorIndex);
+        const workArea = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
         const gap = this._settings.get_int('gap');
         this._tiler.place(window, tileRect(layout.tiles[tileIndex], workArea, gap));
         window.activate(global.get_current_time());
@@ -141,10 +143,10 @@ export default class SnapHoverExtension extends Extension {
             // A window that has just opened is in the list before it has an actor to preview.
             const candidates = global.display
                 .get_tab_list(Meta.TabList.NORMAL, global.workspace_manager.get_active_workspace())
-                .filter(w => w !== window && w.get_monitor() === monitorIndex && !w.skip_taskbar &&
+                .filter(w => w !== window && w.get_monitor() === monitor.index && !w.skip_taskbar &&
                     w.get_compositor_private() !== null);
-            // The overview or a dialog may have opened during the pause.
-            if (candidates.length > 0 && Main.actionMode === Shell.ActionMode.NORMAL)
+            // The overview, a dialog or another panel may have opened during the pause.
+            if (candidates.length > 0 && !this._blocked())
                 this._openOffer({monitor, workArea, layout, gap, filled: [tileIndex], candidates});
             return GLib.SOURCE_REMOVE;
         });

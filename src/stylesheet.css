@@ -25,11 +25,7 @@
 }
 
 .snap-hover-slot:hover {
-    /* GNOME 46 has no accent colour. It skips the lines it cannot read, so the
-       blue before each one is what it uses; 47 and later use the accent. */
-    background-color: #3584e4;
     background-color: -st-accent-color;
-    border-color: #3584e4;
     border-color: -st-accent-color;
 }
 
@@ -45,7 +41,6 @@
 
 .snap-hover-offer-target {
     background-color: rgba(36, 36, 40, 0.88);
-    border-color: #3584e4;
     border-color: -st-accent-color;
 }
 
@@ -58,7 +53,6 @@
 
 .snap-hover-thumb:hover {
     background-color: rgba(255, 255, 255, 0.14);
-    border-color: #3584e4;
     border-color: -st-accent-color;
 }
 
